@@ -19,6 +19,8 @@ class RuntimeProfileName(StrEnum):
 
     WORKSPACE_DEFAULT = "workspace-default"
     WORKSPACE_PRODUCTION = "workspace-production"
+    WORKSPACE_LOCAL = "workspace-local"
+    WORKSPACE_LOCAL_INTEGRATIONS = "workspace-local-integrations"
     HARNESS_DEFAULT = "harness-default"
 
 

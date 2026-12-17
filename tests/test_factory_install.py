@@ -1526,6 +1526,81 @@ def test_bootstrap_refreshes_generated_workspace_without_force(
     )
 
 
+def test_native_mcp_survives_workspace_refresh_and_tracks_runtime_ports(
+    tmp_path: Path,
+) -> None:
+    config = factory_workspace.build_runtime_config(tmp_path, factory_dir=REPO_ROOT)
+    mcp_path = tmp_path / ".mcp.json"
+    mcp_path.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "bashGateway": {
+                        "type": "http",
+                        "url": "http://127.0.0.1:9999/mcp",
+                        "tools": ["*"],
+                    },
+                    "other": {"type": "http", "url": "https://example.com/mcp"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    workspace_path = tmp_path / "software-factory.code-workspace"
+    workspace_path.write_text(
+        json.dumps(
+            {
+                "folders": factory_workspace.DEFAULT_WORKSPACE_FOLDERS,
+                "settings": {
+                    "workbench.colorTheme": "Ayu Dark",
+                    "mcp": {
+                        "servers": {
+                            "bashGateway": {"url": "http://127.0.0.1:9999/mcp"},
+                            "custom": {"url": "http://localhost:9000/mcp"},
+                        }
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    factory_workspace.sync_native_mcp_urls(config)
+    bootstrap_host.ensure_workspace_file(
+        tmp_path, "software-factory.code-workspace", config, force=False
+    )
+
+    native = json.loads(mcp_path.read_text(encoding="utf-8"))["mcpServers"]
+    settings = json.loads(workspace_path.read_text(encoding="utf-8"))["settings"]
+    assert native["bashGateway"]["url"] == config.mcp_server_urls["bashGateway"]
+    assert native["other"]["url"] == "https://example.com/mcp"
+    assert "bashGateway" not in settings["mcp"]["servers"]
+    assert "custom" in settings["mcp"]["servers"]
+    assert settings["workbench.colorTheme"] == "Ayu Dark"
+    assert (
+        verify_factory_install.load_vscode_mcp_server_urls(
+            tmp_path, "software-factory.code-workspace"
+        )["bashGateway"]
+        == config.mcp_server_urls["bashGateway"]
+    )
+
+
+def test_native_mcp_rejects_conflicting_factory_server(tmp_path: Path) -> None:
+    config = factory_workspace.build_runtime_config(tmp_path, factory_dir=REPO_ROOT)
+    (tmp_path / ".mcp.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "bashGateway": {"type": "http", "url": "https://example.com/mcp"}
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Cannot update factory MCP server"):
+        factory_workspace.sync_native_mcp_urls(config)
+
+
 def test_factory_orchestrator_loads_workspace_id_from_companion_runtime_manifest(
     tmp_path: Path,
 ) -> None:
@@ -2422,6 +2497,127 @@ def test_factory_stack_builds_full_compose_command(tmp_path: Path) -> None:
     for compose_file in factory_stack.COMPOSE_FILES:
         assert str((repo_root / compose_file).resolve()) in command
     assert command[-2:] == ["up", "-d"]
+
+
+def test_factory_stack_adds_local_override_only_for_local_profile(
+    tmp_path: Path,
+) -> None:
+    env_file = tmp_path / ".factory.env"
+    env_file.write_text("FACTORY_MCP_PROFILE=local\n", encoding="utf-8")
+
+    command = factory_stack.build_compose_command(tmp_path, env_file, ["up", "-d"])
+
+    assert str(tmp_path / "compose/docker-compose.local-mcp.yml") in command
+
+
+def test_factory_stack_adds_local_override_for_integrations_profile(
+    tmp_path: Path,
+) -> None:
+    env_file = tmp_path / ".factory.env"
+    env_file.write_text("FACTORY_MCP_PROFILE=local-integrations\n", encoding="utf-8")
+
+    command = factory_stack.build_compose_command(tmp_path, env_file, ["up", "-d"])
+
+    assert str(tmp_path / "compose/docker-compose.local-mcp.yml") in command
+
+
+@pytest.mark.parametrize("existing_cloud", [False, True])
+def test_local_start_selects_only_local_services(
+    tmp_path: Path, monkeypatch, existing_cloud: bool
+) -> None:
+    env_file = tmp_path / ".factory.env"
+    env_file.write_text("FACTORY_MCP_PROFILE=local\n", encoding="utf-8")
+    config = SimpleNamespace(
+        env_values={"FACTORY_MCP_PROFILE": "local"},
+        runtime_mode="development",
+        shared_service_mode="per-workspace",
+        compose_project_name="factory_test",
+        factory_instance_id="factory-test",
+    )
+    commands: list[list[str]] = []
+    monkeypatch.setattr(factory_stack, "sync_workspace_runtime", lambda *a, **k: config)
+    monkeypatch.setattr(
+        factory_stack.factory_workspace, "validate_runtime_topology", lambda _: []
+    )
+    monkeypatch.setattr(
+        factory_stack.factory_workspace,
+        "workspace_owned_runtime_services",
+        lambda _: set(),
+    )
+    monkeypatch.setattr(
+        factory_stack.factory_workspace, "update_runtime_state", lambda *a, **k: None
+    )
+    monkeypatch.setattr(factory_stack, "ensure_data_dirs_ready", lambda _: None)
+    monkeypatch.setattr(factory_stack, "ensure_ports_ready", lambda _: None)
+    monkeypatch.setattr(
+        factory_stack,
+        "collect_running_services",
+        lambda _: {"context7": "Up"} if existing_cloud else {},
+    )
+    monkeypatch.setattr(
+        factory_stack,
+        "run_compose_command",
+        lambda _, command: commands.append(command),
+    )
+
+    if existing_cloud:
+        with pytest.raises(RuntimeError, match="context7"):
+            factory_stack.start_stack(tmp_path, env_file=env_file, build=False)
+        assert not commands
+    else:
+        factory_stack.start_stack(tmp_path, env_file=env_file, build=False)
+        selected = commands[0][commands[0].index("--wait-timeout") + 2 :]
+        assert len(selected) == 9
+        assert "context7" not in selected
+        assert "github-ops-mcp" not in selected
+        assert "offline-docs-mcp" in selected
+
+
+def test_integrations_start_keeps_context7_and_adds_github_ops(
+    tmp_path: Path, monkeypatch
+) -> None:
+    env_file = tmp_path / ".factory.env"
+    env_file.write_text("FACTORY_MCP_PROFILE=local-integrations\n", encoding="utf-8")
+    config = SimpleNamespace(
+        env_values={"FACTORY_MCP_PROFILE": "local-integrations"},
+        runtime_mode="development",
+        shared_service_mode="per-workspace",
+        compose_project_name="factory_test",
+        factory_instance_id="factory-test",
+    )
+    commands: list[list[str]] = []
+    monkeypatch.setattr(factory_stack, "sync_workspace_runtime", lambda *a, **k: config)
+    monkeypatch.setattr(
+        factory_stack.factory_workspace, "validate_runtime_topology", lambda _: []
+    )
+    monkeypatch.setattr(
+        factory_stack.factory_workspace,
+        "workspace_owned_runtime_services",
+        lambda _: set(),
+    )
+    monkeypatch.setattr(
+        factory_stack.factory_workspace, "update_runtime_state", lambda *a, **k: None
+    )
+    monkeypatch.setattr(factory_stack, "ensure_data_dirs_ready", lambda _: None)
+    monkeypatch.setattr(factory_stack, "ensure_ports_ready", lambda _: None)
+    monkeypatch.setattr(
+        factory_stack,
+        "collect_running_services",
+        lambda _: {"context7": "Up"},
+    )
+    monkeypatch.setattr(
+        factory_stack,
+        "run_compose_command",
+        lambda _, command: commands.append(command),
+    )
+
+    factory_stack.start_stack(tmp_path, env_file=env_file, build=False)
+
+    selected = commands[0][commands[0].index("--wait-timeout") + 2 :]
+    assert "context7" in selected
+    assert "github-ops-mcp" in selected
+    assert "agent-worker" not in selected
+    assert "approval-gate" not in selected
 
 
 def test_factory_stack_parse_args_accepts_foreground(monkeypatch) -> None:

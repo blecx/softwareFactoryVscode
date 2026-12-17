@@ -1,0 +1,45 @@
+services:
+  context7:
+    networks: !override
+      - local_mcp
+  mcp-memory:
+    ports: !override
+      - "127.0.0.1:${MEMORY_MCP_PORT:-3030}:3030"
+    networks: !override
+      - local_mcp
+  mcp-agent-bus:
+    ports: !override
+      - "127.0.0.1:${AGENT_BUS_PORT:-3031}:3031"
+    networks: !override
+      - local_mcp
+  bash-gateway-mcp:
+    networks: !override
+      - local_mcp
+  git-mcp:
+    networks: !override
+      - local_mcp
+  search-mcp:
+    networks: !override
+      - local_mcp
+  filesystem-mcp:
+    networks: !override
+      - local_mcp
+  docker-compose-mcp:
+    networks: !override
+      - local_mcp
+  test-runner-mcp:
+    networks: !override
+      - local_mcp
+  offline-docs-mcp:
+    environment:
+      OFFLINE_DOCS_INDEX_SOURCES: "${OFFLINE_DOCS_INDEX_SOURCES:-readme.md,context.md,implementation-plan.md,plan-architecture.md}"
+    networks: !override
+      - local_mcp
+  github-ops-mcp:
+    ports: !override
+      - "127.0.0.1:${PORT_GITHUB:-3018}:3018"
+    networks: !override
+      - local_mcp
+
+networks:
+  local_mcp: {}

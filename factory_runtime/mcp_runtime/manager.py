@@ -344,6 +344,13 @@ class MCPRuntimeManager:
             registry_path=self._registry_path,
         )
         runtime_mode = self._resolve_runtime_mode(config)
+        configured_profile = config.env_values.get("FACTORY_MCP_PROFILE", "")
+        configured_profile_selection = {
+            "local": (RuntimeProfileName.WORKSPACE_LOCAL,),
+            "local-integrations": (RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,),
+        }.get(configured_profile)
+        if selected_profiles is None and configured_profile_selection is not None:
+            selected_profiles = configured_profile_selection
         profile_selection = catalog.select_profiles(
             self._resolve_selected_profiles_for_runtime_mode(
                 runtime_mode,
@@ -378,7 +385,9 @@ class MCPRuntimeManager:
         shared_mode_diagnostics = factory_workspace.build_shared_mode_diagnostics(
             config
         )
-        workspace_urls = self._load_workspace_server_urls(config.workspace_file_path)
+        workspace_urls = self._load_workspace_server_urls(
+            config.target_dir, config.workspace_file
+        )
         manifest_server_urls = self._load_manifest_server_urls(manifest)
         manifest_health_urls = self._load_manifest_health_urls(manifest)
         expected_workspace_urls = dict(config.mcp_server_urls)
@@ -3588,21 +3597,15 @@ class MCPRuntimeManager:
             }
         )
 
-    def _load_workspace_server_urls(self, workspace_path: Path) -> dict[str, str]:
-        if not workspace_path.exists():
-            return {}
+    def _load_workspace_server_urls(
+        self, target_dir: Path, workspace_file: str
+    ) -> dict[str, str]:
         try:
-            config_data = json.loads(workspace_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            return factory_workspace.load_workspace_server_urls(
+                target_dir, workspace_file
+            )
+        except (OSError, ValueError):
             return {}
-        servers = config_data.get("settings", {}).get("mcp", {}).get("servers", {})
-        if not isinstance(servers, dict):
-            return {}
-        urls: dict[str, str] = {}
-        for name, data in servers.items():
-            if isinstance(data, dict) and isinstance(data.get("url"), str):
-                urls[name] = str(data["url"])
-        return urls
 
     def _load_manifest_server_urls(self, manifest: dict[str, Any]) -> dict[str, str]:
         return {

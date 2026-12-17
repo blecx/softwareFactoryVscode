@@ -374,6 +374,25 @@ Production mode also tightens developer conveniences:
 
 ## Starting Services
 
+For an offline-first local MCP subset, set `FACTORY_MCP_PROFILE=local` in
+`.factory.env` while using development mode and per-workspace topology. The
+runtime starts memory, agent bus, Bash gateway, Git, search, filesystem, Docker
+Compose, test runner, and offline docs; it does not start Context7, GitHub Ops,
+the worker, approval gate, or mock gateway. Remove Context7 and GitHub Ops from
+any separately managed MCP client configuration. The local Compose override
+uses a workspace-specific network and loopback ports, but does not block outbound
+network access; Docker socket access and commands executed by tools can also
+provide network access. Set `OFFLINE_DOCS_INDEX_SOURCES` to comma-separated,
+existing local paths when the override's default paths do not match the target.
+
+To run the local services together with Context7 and GitHub Ops while leaving
+the agent worker and approval gate stopped, use
+`FACTORY_MCP_PROFILE=local-integrations` and configure
+`GITHUB_OPS_ALLOWED_REPOS` plus `GH_TOKEN` or `GITHUB_TOKEN`. The profile
+includes the required MCP endpoints and fails configuration validation if the
+GitHub Ops allowlist or token is missing. Both integrations require outbound
+network access.
+
 Once installed and bootstrapped, use the canonical runtime helper inside the hidden tree:
 
 ```bash

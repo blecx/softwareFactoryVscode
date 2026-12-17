@@ -587,6 +587,11 @@ def workspace_owned_runtime_services(config: WorkspaceRuntimeConfig) -> set[str]
         service_name
         for service_name, entry in topology["services"].items()
         if bool(entry.get("workspace_owned"))
+        and (
+            config.env_values.get("FACTORY_MCP_PROFILE")
+            not in {"local", "local-integrations"}
+            or service_name in {"mcp-memory", "mcp-agent-bus"}
+        )
     }
 
 
@@ -682,7 +687,9 @@ def can_refresh_managed_workspace(current_data: dict[str, Any]) -> bool:
 
 
 def merge_workspace_file_content(
-    current_data: dict[str, Any], desired_data: dict[str, Any]
+    current_data: dict[str, Any],
+    desired_data: dict[str, Any],
+    native_mcp_servers: set[str] | None = None,
 ) -> dict[str, Any]:
     merged = dict(current_data)
     merged["folders"] = merge_workspace_folders(
@@ -697,12 +704,87 @@ def merge_workspace_file_content(
     if not isinstance(desired_settings, dict):
         desired_settings = {}
     merged["settings"] = deep_merge_dict(current_settings, desired_settings)
+    remove_native_mcp_servers(merged["settings"], native_mcp_servers or set())
     return merged
+
+
+def native_mcp_server_names(target_dir: Path) -> set[str]:
+    path = target_dir / ".mcp.json"
+    if not path.exists():
+        return set()
+    servers = load_json(path).get("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise ValueError(f"Invalid mcpServers mapping in {path}")
+    return set(servers)
+
+
+def load_workspace_server_urls(target_dir: Path, workspace_file: str) -> dict[str, str]:
+    workspace_path = target_dir / workspace_file
+    workspace = load_json(workspace_path) if workspace_path.exists() else {}
+    servers = workspace.get("settings", {}).get("mcp", {}).get("servers", {})
+    if not isinstance(servers, dict):
+        servers = {}
+    native_path = target_dir / ".mcp.json"
+    if native_path.exists():
+        native_servers = load_json(native_path).get("mcpServers", {})
+        if not isinstance(native_servers, dict):
+            raise ValueError(f"Invalid mcpServers mapping in {native_path}")
+        servers = {**servers, **native_servers}
+    return {
+        name: server["url"]
+        for name, server in servers.items()
+        if isinstance(server, dict) and isinstance(server.get("url"), str)
+    }
+
+
+def remove_native_mcp_servers(settings: dict[str, Any], names: set[str]) -> None:
+    mcp = settings.get("mcp")
+    if not isinstance(mcp, dict) or not isinstance(mcp.get("servers"), dict):
+        return
+    for name in names:
+        mcp["servers"].pop(name, None)
+    if not mcp["servers"]:
+        mcp.pop("servers")
+    if not mcp:
+        settings.pop("mcp")
+
+
+def sync_native_mcp_urls(config: WorkspaceRuntimeConfig) -> None:
+    path = config.target_dir / ".mcp.json"
+    if not path.exists():
+        return
+    data = load_json(path)
+    servers = data.get("mcpServers")
+    if not isinstance(servers, dict):
+        raise ValueError(f"Invalid mcpServers mapping in {path}")
+    changed = False
+    for name, url in config.mcp_server_urls.items():
+        server = servers.get(name)
+        if not isinstance(server, dict):
+            continue
+        current_url = server.get("url")
+        if (
+            server.get("type") != "http"
+            or not isinstance(current_url, str)
+            or not (
+                current_url.startswith("http://127.0.0.1:")
+                and current_url.endswith("/mcp")
+            )
+        ):
+            raise ValueError(f"Cannot update factory MCP server {name!r} in {path}")
+        if current_url != url:
+            server["url"] = url
+            changed = True
+    if changed:
+        write_json_atomic(path, data)
 
 
 def render_workspace_file(config: WorkspaceRuntimeConfig) -> str:
     workspace_data = load_workspace_template(config.factory_dir)
-    workspace_data["settings"] = config.workspace_settings
+    workspace_data["settings"] = json.loads(json.dumps(config.workspace_settings))
+    remove_native_mcp_servers(
+        workspace_data["settings"], native_mcp_server_names(config.target_dir)
+    )
     return json.dumps(workspace_data, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -726,7 +808,9 @@ def sync_workspace_file(config: WorkspaceRuntimeConfig) -> tuple[Path, str]:
             return workspace_path, "skipped-conflict"
 
         if can_refresh_managed_workspace(current_data):
-            merged_data = merge_workspace_file_content(current_data, desired_data)
+            merged_data = merge_workspace_file_content(
+                current_data, desired_data, native_mcp_server_names(config.target_dir)
+            )
             merged = json.dumps(merged_data, indent=2, ensure_ascii=False) + "\n"
             if merged != current:
                 workspace_path.write_text(merged, encoding="utf-8")
@@ -1011,9 +1095,40 @@ def build_runtime_config(
     }
     env_values = {**managed_env, **extra_env}
     runtime_mode = normalize_runtime_mode(env_values.get(RUNTIME_MODE_ENV_KEY, ""))
+    mcp_profile = env_values.get("FACTORY_MCP_PROFILE", "").strip()
+    if mcp_profile not in {"", "local", "local-integrations"}:
+        raise ValueError(f"Unknown FACTORY_MCP_PROFILE: {mcp_profile}")
+    if "FACTORY_MCP_PROFILE" in env_values:
+        env_values["FACTORY_MCP_PROFILE"] = mcp_profile
+    if (
+        mcp_profile in {"local", "local-integrations"}
+        and runtime_mode != DEVELOPMENT_RUNTIME_MODE
+    ):
+        raise ValueError(f"FACTORY_MCP_PROFILE={mcp_profile} requires development mode")
     shared_service_mode = normalize_shared_service_mode(
         existing_env.get(SHARED_SERVICE_MODE_ENV_KEY, "")
     )
+    if (
+        mcp_profile in {"local", "local-integrations"}
+        and shared_service_mode != PER_WORKSPACE_TOPOLOGY_MODE
+    ):
+        raise ValueError(
+            f"FACTORY_MCP_PROFILE={mcp_profile} requires per-workspace services"
+        )
+    if mcp_profile == "local-integrations":
+        if not env_values.get("GITHUB_OPS_ALLOWED_REPOS", "").strip():
+            raise ValueError(
+                "FACTORY_MCP_PROFILE=local-integrations requires "
+                "GITHUB_OPS_ALLOWED_REPOS"
+            )
+        if not (
+            env_values.get("GH_TOKEN", "").strip()
+            or env_values.get("GITHUB_TOKEN", "").strip()
+        ):
+            raise ValueError(
+                "FACTORY_MCP_PROFILE=local-integrations requires GH_TOKEN "
+                "or GITHUB_TOKEN"
+            )
     shared_service_urls = {
         service_name: existing_env.get(env_key, "").strip()
         for service_name, env_key in SHARED_SERVICE_URL_ENV_KEYS.items()
@@ -1026,6 +1141,14 @@ def build_runtime_config(
         else (resolved_target / workspace_file).resolve()
     )
     workspace_settings = build_effective_workspace_settings(resolved_factory, ports)
+    mcp_server_urls = build_mcp_server_urls(ports)
+    if mcp_profile == "local":
+        remove_native_mcp_servers(workspace_settings, {"context7", "githubOps"})
+        mcp_server_urls = {
+            name: url
+            for name, url in mcp_server_urls.items()
+            if name not in {"context7", "githubOps"}
+        }
 
     return WorkspaceRuntimeConfig(
         target_dir=resolved_target,
@@ -1042,7 +1165,7 @@ def build_runtime_config(
         runtime_mode=runtime_mode,
         shared_service_mode=shared_service_mode,
         shared_service_urls=shared_service_urls,
-        mcp_server_urls=build_mcp_server_urls(ports),
+        mcp_server_urls=mcp_server_urls,
         workspace_settings=workspace_settings,
     )
 
@@ -1262,6 +1385,7 @@ def sync_runtime_artifacts(
     write_env_file(
         config.target_dir / FACTORY_DIRNAME / ".factory.env", config.env_values
     )
+    sync_native_mcp_urls(config)
     sync_workspace_file(config)
 
     manifest = build_runtime_manifest(config)

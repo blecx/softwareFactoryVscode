@@ -189,6 +189,7 @@ def test_runtime_catalog_exposes_workspace_and_harness_profiles() -> None:
 
     assert RuntimeProfileName.WORKSPACE_DEFAULT in catalog.profiles
     assert RuntimeProfileName.WORKSPACE_PRODUCTION in catalog.profiles
+    assert RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS in catalog.profiles
     assert RuntimeProfileName.HARNESS_DEFAULT in catalog.profiles
     assert catalog.services["mcp-memory"].scope == ServiceScope.SHARED_CAPABLE
     assert catalog.services["github-ops-mcp"].workspace_server_name == "githubOps"
@@ -201,6 +202,85 @@ def test_runtime_catalog_exposes_workspace_and_harness_profiles() -> None:
         "filesystem-mcp",
         "github-ops-mcp",
     }
+
+
+def test_local_profile_readiness_excludes_cloud_and_worker_services(
+    tmp_path: Path, monkeypatch
+) -> None:
+    registry_path = tmp_path / "registry.json"
+    monkeypatch.setattr(factory_workspace, "ports_available", lambda ports: True)
+    target_repo, repo_root, _, env_path = prepare_workspace(
+        tmp_path, registry_path=registry_path
+    )
+    with env_path.open("a", encoding="utf-8") as env:
+        env.write("\nFACTORY_MCP_PROFILE=local\n")
+    config = factory_workspace.build_runtime_config(
+        target_repo, factory_dir=repo_root, registry_path=registry_path
+    )
+    factory_workspace.sync_runtime_artifacts(
+        config, registry_path=registry_path, runtime_state="running", active=False
+    )
+    manager = build_manager_with_successful_probes(registry_path=registry_path)
+    monkeypatch.setattr(manager, "_docker_available", lambda: True)
+    inventory = build_full_service_inventory(config)
+    for service in (
+        "context7",
+        "github-ops-mcp",
+        "agent-worker",
+        "approval-gate",
+        "mock-llm-gateway",
+    ):
+        inventory.pop(service)
+    monkeypatch.setattr(manager, "_collect_service_inventory", lambda _: inventory)
+
+    snapshot = manager.build_snapshot(repo_root, env_file=env_path)
+
+    assert snapshot.selection.profiles.names == (RuntimeProfileName.WORKSPACE_LOCAL,)
+    assert snapshot.readiness is not None
+    assert snapshot.readiness.status == ReadinessStatus.READY
+    assert "context7" not in config.mcp_server_urls
+    assert "githubOps" not in config.mcp_server_urls
+
+
+def test_local_integrations_profile_includes_context7_and_github_ops(
+    tmp_path: Path, monkeypatch
+) -> None:
+    registry_path = tmp_path / "registry.json"
+    monkeypatch.setattr(factory_workspace, "ports_available", lambda ports: True)
+    target_repo, repo_root, _, env_path = prepare_workspace(
+        tmp_path, registry_path=registry_path
+    )
+    with env_path.open("a", encoding="utf-8") as env:
+        env.write(
+            "\nFACTORY_MCP_PROFILE=local-integrations"
+            "\nGITHUB_OPS_ALLOWED_REPOS=blecx/LFM3-hermes"
+            "\nGH_TOKEN=test-token\n"
+        )
+    config = factory_workspace.build_runtime_config(
+        target_repo, factory_dir=repo_root, registry_path=registry_path
+    )
+    factory_workspace.sync_runtime_artifacts(
+        config, registry_path=registry_path, runtime_state="running", active=False
+    )
+    manager = build_manager_with_successful_probes(registry_path=registry_path)
+    monkeypatch.setattr(manager, "_docker_available", lambda: True)
+    monkeypatch.setattr(
+        manager,
+        "_collect_service_inventory",
+        lambda _: build_full_service_inventory(config),
+    )
+
+    snapshot = manager.build_snapshot(repo_root, env_file=env_path)
+
+    assert snapshot.selection.profiles.names == (
+        RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
+    )
+    assert snapshot.readiness is not None
+    assert snapshot.readiness.status == ReadinessStatus.READY
+    assert "context7" in snapshot.selection.profiles.required_services
+    assert "github-ops-mcp" in snapshot.selection.profiles.required_services
+    assert "agent-worker" not in snapshot.selection.profiles.required_services
+    assert "approval-gate" not in snapshot.selection.profiles.required_services
 
 
 def test_manager_builds_canonical_snapshot_for_workspace_identity(
@@ -503,6 +583,39 @@ def test_manager_blocks_production_snapshot_when_override_file_exists(
     assert readiness.status == ReadinessStatus.CONFIG_DRIFT
     assert ReasonCode.PROFILE_MISMATCH in readiness.reason_codes
     assert any("LLM_OVERRIDE_PATH" in issue for issue in readiness.issues)
+
+
+def test_manager_detects_native_mcp_url_drift(tmp_path: Path, monkeypatch) -> None:
+    registry_path = tmp_path / "registry.json"
+    monkeypatch.setattr(factory_workspace, "ports_available", lambda ports: True)
+    target_repo, repo_root, config, env_path = prepare_workspace(
+        tmp_path, registry_path=registry_path
+    )
+    native_path = target_repo / ".mcp.json"
+    native = {
+        "mcpServers": {
+            name: {"type": "http", "url": url, "tools": ["*"]}
+            for name, url in config.mcp_server_urls.items()
+        }
+    }
+    native_path.write_text(json.dumps(native), encoding="utf-8")
+    factory_workspace.sync_workspace_file(config)
+    manager = build_manager_with_successful_probes(registry_path=registry_path)
+    monkeypatch.setattr(manager, "_docker_available", lambda: True)
+    monkeypatch.setattr(
+        manager,
+        "_collect_service_inventory",
+        lambda _compose_name: build_full_service_inventory(config),
+    )
+
+    snapshot = manager.build_snapshot(repo_root, env_file=env_path)
+    assert snapshot.workspace_urls == config.mcp_server_urls
+    assert ReasonCode.WORKSPACE_URL_DRIFT not in snapshot.readiness.reason_codes
+
+    native["mcpServers"]["context7"]["url"] = "http://127.0.0.1:3510/mcp"
+    native_path.write_text(json.dumps(native), encoding="utf-8")
+    snapshot = manager.build_snapshot(repo_root, env_file=env_path)
+    assert ReasonCode.WORKSPACE_URL_DRIFT in snapshot.readiness.reason_codes
 
 
 def test_manager_normalizes_workspace_url_drift_reason_codes(

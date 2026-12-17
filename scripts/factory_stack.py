@@ -91,6 +91,11 @@ def build_compose_command(
     ]
     for compose_file in COMPOSE_FILES:
         command.extend(["-f", str((repo_root / compose_file).resolve())])
+    if factory_workspace.parse_env_file(env_file).get("FACTORY_MCP_PROFILE") in {
+        "local",
+        "local-integrations",
+    }:
+        command.extend(["-f", str(repo_root / "compose/docker-compose.local-mcp.yml")])
     command.extend(action)
     return command
 
@@ -177,16 +182,7 @@ def load_workspace_server_urls(
     target_dir: Path,
     workspace_file: str,
 ) -> dict[str, str]:
-    workspace_path = target_dir / workspace_file
-    config_data = load_json(workspace_path) if workspace_path.exists() else {}
-    servers = config_data.get("settings", {}).get("mcp", {}).get("servers", {})
-    urls: dict[str, str] = {}
-    if not isinstance(servers, dict):
-        return urls
-    for name, data in servers.items():
-        if isinstance(data, dict) and isinstance(data.get("url"), str):
-            urls[name] = data["url"]
-    return urls
+    return factory_workspace.load_workspace_server_urls(target_dir, workspace_file)
 
 
 def build_expected_service_ports(
@@ -957,6 +953,22 @@ def start_stack(
     if config.shared_service_mode == factory_workspace.SHARED_TOPOLOGY_MODE:
         for service_name in sorted(factory_workspace.PROMOTABLE_SHARED_SERVICES):
             action.extend(["--scale", f"{service_name}=0"])
+    runtime_profile = {
+        "local": "workspace-local",
+        "local-integrations": "workspace-local-integrations",
+    }.get(config.env_values.get("FACTORY_MCP_PROFILE", ""))
+    if runtime_profile:
+        selected_services = (
+            MCPRuntimeManager().load_catalog().select_profiles([runtime_profile])
+        ).required_services
+        running_services = collect_running_services(config.compose_project_name)
+        unexpected = sorted(set(running_services) - set(selected_services))
+        if unexpected:
+            raise RuntimeError(
+                "Stop services outside the selected factory profile before starting: "
+                + ", ".join(unexpected)
+            )
+        action.extend(selected_services)
     factory_workspace.update_runtime_state(config.factory_instance_id, "starting")
     if foreground:
         final_state = "stopped"

@@ -298,9 +298,7 @@ def merge_workspace_file_content(
 
 
 def render_workspace_file(config: factory_workspace.WorkspaceRuntimeConfig) -> str:
-    template = load_json(WORKSPACE_TEMPLATE_PATH)
-    template["settings"] = config.workspace_settings
-    return json.dumps(template, indent=2, ensure_ascii=False) + "\n"
+    return factory_workspace.render_workspace_file(config)
 
 
 def read_factory_head_commit(factory_dir: Path) -> str:
@@ -392,7 +390,11 @@ def ensure_workspace_file(
             if isinstance(current_data, dict) and can_refresh_managed_workspace(
                 current_data
             ):
-                merged_data = merge_workspace_file_content(current_data, desired_data)
+                merged_data = factory_workspace.merge_workspace_file_content(
+                    current_data,
+                    desired_data,
+                    factory_workspace.native_mcp_server_names(target_dir),
+                )
                 merged = json.dumps(merged_data, indent=2, ensure_ascii=False) + "\n"
                 if merged != current:
                     workspace_path.write_text(merged, encoding="utf-8")

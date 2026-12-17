@@ -227,12 +227,8 @@ def collect_running_services(compose_project_name: str) -> dict[str, str]:
 def load_vscode_mcp_server_urls(
     target_dir: Path, workspace_file: str
 ) -> dict[str, str]:
-    workspace_path = target_dir / workspace_file
-    config_data = (
-        bootstrap_host.load_json(workspace_path) if workspace_path.exists() else {}
-    )
-    servers = config_data.get("settings", {}).get("mcp", {}).get("servers", {})
-    if not isinstance(servers, dict) or not servers:
+    urls = factory_workspace.load_workspace_server_urls(target_dir, workspace_file)
+    if not urls:
         config_path = (
             target_dir
             / bootstrap_host.FACTORY_DIRNAME
@@ -242,12 +238,12 @@ def load_vscode_mcp_server_urls(
         )
         config_data = bootstrap_host.load_json(config_path)
         servers = config_data.get("workspace", {}).get("mcp", {}).get("servers", {})
-    urls: dict[str, str] = {}
-    if not isinstance(servers, dict):
-        return urls
-    for name, data in servers.items():
-        if isinstance(data, dict) and isinstance(data.get("url"), str):
-            urls[name] = data["url"]
+        if isinstance(servers, dict):
+            urls = {
+                name: data["url"]
+                for name, data in servers.items()
+                if isinstance(data, dict) and isinstance(data.get("url"), str)
+            }
     return urls
 
 

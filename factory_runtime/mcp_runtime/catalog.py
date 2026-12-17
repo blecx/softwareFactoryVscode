@@ -74,6 +74,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
                 RuntimeProfileName.HARNESS_DEFAULT,
             ),
             required_mounts=("FACTORY_DATA_DIR/memory/<factory_instance_id>",),
@@ -89,6 +91,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
                 RuntimeProfileName.HARNESS_DEFAULT,
             ),
             required_mounts=("FACTORY_DATA_DIR/bus/<factory_instance_id>",),
@@ -129,6 +133,7 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
             ),
             required_config_keys=("CONTEXT7_API_KEY",),
             readiness=_mcp_semantics(),
@@ -144,6 +149,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
             ),
             readiness=_mcp_semantics(),
             repair_policy_class=RepairPolicyClass.CORE,
@@ -158,6 +165,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
                 RuntimeProfileName.HARNESS_DEFAULT,
             ),
             readiness=_mcp_semantics(),
@@ -173,6 +182,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
                 RuntimeProfileName.HARNESS_DEFAULT,
             ),
             readiness=_mcp_semantics(),
@@ -188,6 +199,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
                 RuntimeProfileName.HARNESS_DEFAULT,
             ),
             readiness=_mcp_semantics(),
@@ -203,6 +216,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
             ),
             readiness=_mcp_semantics(),
             repair_policy_class=RepairPolicyClass.CORE,
@@ -217,6 +232,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
             ),
             readiness=_mcp_semantics(),
             repair_policy_class=RepairPolicyClass.CORE,
@@ -231,6 +248,8 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
             ),
             readiness=_mcp_semantics(),
             repair_policy_class=RepairPolicyClass.CORE,
@@ -245,6 +264,7 @@ def build_catalog() -> RuntimeCatalog:
             profiles=(
                 RuntimeProfileName.WORKSPACE_DEFAULT,
                 RuntimeProfileName.WORKSPACE_PRODUCTION,
+                RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
                 RuntimeProfileName.HARNESS_DEFAULT,
             ),
             readiness=_mcp_semantics(),
@@ -290,6 +310,40 @@ def build_catalog() -> RuntimeCatalog:
                 "mcp-agent-bus",
                 "approval-gate",
                 "agent-worker",
+                "context7",
+                "bash-gateway-mcp",
+                "git-mcp",
+                "search-mcp",
+                "filesystem-mcp",
+                "docker-compose-mcp",
+                "test-runner-mcp",
+                "offline-docs-mcp",
+                "github-ops-mcp",
+            ),
+        ),
+        RuntimeProfileName.WORKSPACE_LOCAL: RuntimeProfile(
+            name=RuntimeProfileName.WORKSPACE_LOCAL,
+            description="Local-data MCP services without cloud integrations or workers.",
+            required_services=(
+                "mcp-memory",
+                "mcp-agent-bus",
+                "bash-gateway-mcp",
+                "git-mcp",
+                "search-mcp",
+                "filesystem-mcp",
+                "docker-compose-mcp",
+                "test-runner-mcp",
+                "offline-docs-mcp",
+            ),
+        ),
+        RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS: RuntimeProfile(
+            name=RuntimeProfileName.WORKSPACE_LOCAL_INTEGRATIONS,
+            description=(
+                "Local MCP services plus explicitly configured Context7 and GitHub Ops."
+            ),
+            required_services=(
+                "mcp-memory",
+                "mcp-agent-bus",
                 "context7",
                 "bash-gateway-mcp",
                 "git-mcp",
