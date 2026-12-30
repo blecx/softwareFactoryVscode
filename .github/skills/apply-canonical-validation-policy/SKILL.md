@@ -1,11 +1,9 @@
 ---
+name: apply-canonical-validation-policy
 description: "Apply the canonical validation policy for the current task without becoming a second authority source."
-name: "Apply Canonical Validation Policy"
+disable-model-invocation: true
 argument-hint: "Optional: Validation level, changed files"
-agent: "workflow"
-model: "GPT-5 (copilot)"
 ---
-
 ## Objective
 Evaluate and apply the canonical validation rules against the current context by parsing the single source of truth (`configs/validation_policy.yml`) rather than relying on hardcoded, stale, or hallucinated knowledge.
 

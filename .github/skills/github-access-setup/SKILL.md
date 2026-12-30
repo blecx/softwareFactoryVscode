@@ -1,8 +1,8 @@
 ---
 name: github-access-setup
 description: "Prompt to verify and guide GitHub SSH/GPG/API access setup."
+disable-model-invocation: true
 ---
-
 # GitHub Access Setup
 
 ## Objective

@@ -1,11 +1,9 @@
 ---
+name: execute-approved-plan
 description: "Route explicit approved-plan requests like execute the plan, continue the plan, or run the approved queue into the specialized execute-approved-plan workflow instead of generic planning drift."
-name: "Execute Approved Plan"
+disable-model-invocation: true
 argument-hint: "Approved issue set, umbrella issue, queue checkpoint, or optional clarification for the bounded plan"
-agent: "execute-approved-plan"
-model: "GPT-5 (copilot)"
 ---
-
 ## Objective
 Activate the specialized approved-plan workflow when the operator is clearly asking to execute a bounded approved issue set.
 

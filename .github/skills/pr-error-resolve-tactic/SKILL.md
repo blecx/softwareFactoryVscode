@@ -1,11 +1,9 @@
 ---
+name: pr-error-resolve-tactic
 description: "Resolve PR-creation, local-precheck, and CI failures using a fast evidence-first tactic: parse current failure output, start with the cheapest failing gate, fix the root cause, and widen validation only after the fast gate passes."
-name: "PR Error Resolve Tactic"
+disable-model-invocation: true
 argument-hint: "Optional: PR number, issue number, failing check, failing command, failing file/test, or pasted terminal output"
-agent: "workflow"
-model: "GPT-5 (copilot)"
 ---
-
 ## Objective
 Resolve PR-creation, local-precheck, and CI failures quickly **without** broad scanning, stale-state guessing, hallucinated state, or trial-and-error churn.
 

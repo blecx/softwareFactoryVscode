@@ -1,11 +1,9 @@
 ---
+name: execute-github-issues-in-order
 description: "Run GitHub issues in canonical repo order with interruption-safe checkpoints, one-issue-per-PR discipline, GitHub-truth verification, and repo-owned .tmp state."
-name: "Execute GitHub Issues In Order"
+disable-model-invocation: true
 argument-hint: "Optional: starting issue, label filter, queue type, stop condition, or approved ordering override"
-agent: "workflow"
-model: "GPT-5 (copilot)"
 ---
-
 ## Objective
 Execute GitHub issues in the repository's canonical order without workflow drift.
 

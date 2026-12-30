@@ -1,11 +1,9 @@
 ---
+name: resume-after-interruption
 description: "Re-anchor an interrupted issue/PR workflow from repo-owned checkpoint state, live GitHub truth, and optional runtime diagnostics."
-name: "Resume After Interruption"
+disable-model-invocation: true
 argument-hint: "Optional: issue number, PR number, runtime-sensitive yes/no, or alternate .tmp snapshot path"
-agent: "workflow"
-model: "GPT-5 (copilot)"
 ---
-
 ## Objective
 Resume interrupted issue work without guessing.
 
