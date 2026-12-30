@@ -607,6 +607,10 @@ To prove the installation works and the target mounts are successfully connected
 
    You should see your host project files listed.
 
+   The Git MCP image trusts `/target` as a Git safe directory because the
+   mounted workspace may be owned by a different host user. Only mount a
+   workspace you trust there.
+
 4. **Verify VS Code Entry Point**: Open `software-factory.code-workspace` and confirm both the host repository and `.copilot/softwareFactoryVscode` appear in the Explorer.
 
 ### Non-Mutating Smoke Prompt
