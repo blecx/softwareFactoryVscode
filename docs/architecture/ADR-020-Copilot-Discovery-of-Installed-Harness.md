@@ -47,6 +47,8 @@ Option B is chosen.
 - **Rule:** Prompt files are not a supported factory workflow format; factory workflows are delivered as skills.
 - **Rule:** Projected content MUST resolve its file references from the host root, pointing into the factory tree or another projected file.
 - **Rule:** Each `.mcp.json` entry uses `type: "http"`, the workspace's generated localhost URL (`ADR-007`), and `tools: ["*"]`. Secrets appear only as `${NAME}` environment references. Tool approvals still apply.
+- **Rule:** The host `.mcp.json` is generated during installation from an analysis of the host, such as free ports and the selected MCP profile, and is specific to that machine. The factory shares only an example with placeholder ports, under another file name, that is never read as configuration.
+- **Rule:** A `.mcp.json` that the factory creates is listed in its `.gitignore` block. If the host already has one, the factory adds its entries, does not ignore the file, and warns that the factory entries must not be committed.
 - **Rule:** The source checkout MUST NOT commit a `.mcp.json` with factory endpoints (`ADR-012` rule 5). The factory removes its own servers from the workspace file's `settings.mcp.servers`.
 - **Affected surface families:** ADRs, skills, agent wrappers, prompts, instructions, MCP client configuration.
 
@@ -104,5 +106,5 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 - Conversion and installer work can proceed in #683, #684, #685, #686 and #687. Until then, the repository does not yet implement this decision.
 - The factory tree is also a workspace folder, so implementations must verify that agents are not listed twice.
-- Whether projected files and `.mcp.json` are committed with the host project is left to #704. It must keep the ownership record available wherever projected files are, and account for machine-specific ports.
+- Whether projected skills, agents, and rules are committed with the host project is left to #704. It must keep the ownership record available wherever projected files are.
 - The removal rules bind any future removal command; this ADR does not add one.
