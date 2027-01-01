@@ -59,7 +59,7 @@ Nothing outside this list may be written by install, update, runtime sync, or re
 | Host path | What the factory may do |
 | --- | --- |
 | `.copilot/softwareFactoryVscode/` | Own the managed tree, including `.factory.env`, `lock.json`, and `.tmp/` (`ADR-012`) |
-| `.github/softwareFactoryVscode/` | Own the namespaced subtree if GitHub integration needs it (`ADR-012` rule 3) |
+| `.github/softwareFactoryVscode/` | Own the namespaced subtree, including the committed ownership record (`ADR-012` rule 3) |
 | `software-factory.code-workspace` | Create, merge managed values, remove |
 | `.gitignore` | Add and remove only the factory's ignore block, including the legacy block |
 | `.mcp.json` | Create; add, update, and remove only factory-owned `mcpServers` entries |
@@ -73,7 +73,8 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 ### 4. Preserving host content
 
-- **Rule:** `lock.json` records every projected file, instruction block, MCP entry, and the workspace file with a hash of what the factory last wrote. In native discovery locations and `.mcp.json`, only recorded content is factory-owned.
+- **Rule:** Projected skills, agents, and rules are committed with the host project. The factory MUST NOT ignore them, and reports host ignore rules that exclude them.
+- **Rule:** Two ownership records hold a hash of what the factory last wrote. `.github/softwareFactoryVscode/managed-files.json` records projected skills, agents, instruction files, and the instruction block, and is committed with them. `lock.json` records the machine-specific `.mcp.json` entries and workspace file. In native discovery locations and `.mcp.json`, only recorded content is factory-owned.
 - **Rule:** A workspace file merge sets managed values and keeps other folders and settings. A file that cannot be merged is kept; only an explicit operator force option may overwrite it.
 - **Rule:** Other `.gitignore` lines stay unchanged.
 - **Rule:** Content that exists without a record is host-owned and MUST NOT be changed, adopted, or deleted. A host skill directory, or an agent with the same name (`.md` or `.agent.md`), blocks that whole projection.
@@ -88,7 +89,7 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 - **Rule:** Update refreshes the managed tree first, then the projections. Unmodified recorded content is replaced; missing recorded content is recreated.
 - **Rule:** Content the factory no longer ships is deleted if unmodified, otherwise kept and reported.
 - **Rule:** Runtime sync may update only the URLs in unmodified factory-owned MCP entries, add or remove entries for the selected MCP profile, and then refresh their records.
-- **Rule:** Removal first stops the runtime, and stops with a report if the managed tree has local changes. It then deletes unmodified recorded content (including the workspace file), the factory's `.gitignore` block, and directories and files that the factory created and that are now empty. It lists everything it keeps, and removes the managed trees last, because the installed tree holds the record.
+- **Rule:** Removal first stops the runtime, and stops with a report if the managed tree has local changes. It then deletes unmodified recorded content (including the workspace file), the factory's `.gitignore` block, and directories and files that the factory created and that are now empty. It lists everything it keeps, and removes the ownership records and managed trees last.
 - **Rule:** The `ADR-012` reset of the managed tree never applies to projections.
 
 ### 6. Runtime / discovery preservation
@@ -106,5 +107,5 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 - Conversion and installer work can proceed in #683, #684, #685, #686 and #687. Until then, the repository does not yet implement this decision.
 - The factory tree is also a workspace folder, so implementations must verify that agents are not listed twice.
-- Whether projected skills, agents, and rules are committed with the host project is left to #704. It must keep the ownership record available wherever projected files are.
+- Whether the factory tree itself is committed or installed per machine is left to #704. A clone without the tree has the projections, but needs an installation for their references into the tree.
 - The removal rules bind any future removal command; this ADR does not add one.
