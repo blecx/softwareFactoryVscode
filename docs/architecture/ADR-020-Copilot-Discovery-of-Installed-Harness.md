@@ -18,7 +18,7 @@ After installation, Copilot does not get the factory's tools, skills, rules, or 
 Options considered:
 
 - **A — native locations as the only source:** simple discovery, but factory content would be authored in host-owned surfaces.
-- **B — namespaced source plus native host projections:** one canonical source; the host receives a few tracked files in native locations.
+- **B — namespaced source plus native host projections:** one canonical source; the host receives generated files in native locations.
 - **C — editor location settings only:** no host files, but other Copilot clients do not inherit those settings.
 
 Option B is chosen.
@@ -62,8 +62,9 @@ Nothing outside this list may be written by install, update, runtime sync, or re
 | `.github/softwareFactoryVscode/` | Own the namespaced subtree if GitHub integration needs it (`ADR-012` rule 3) |
 | `software-factory.code-workspace` | Create, merge managed values, remove |
 | `.gitignore` | Add and remove only the factory's ignore block, including the legacy block |
+| `.git/info/exclude` (shared by all worktrees) | Add, update, and remove only the factory's own block |
 | `.mcp.json` | Create; add, update, and remove only factory-owned `mcpServers` entries |
-| `.github/copilot-instructions.md` | Create; add, update, and remove only the block between `<!-- softwareFactoryVscode:begin -->` and `<!-- softwareFactoryVscode:end -->` |
+| `.github/copilot-instructions.md` | Create; add, update, and remove only the block between the `softwareFactoryVscode:begin` and `softwareFactoryVscode:end` comment markers |
 | `.github/instructions/<name>.instructions.md` | Create, update, and remove factory-owned files |
 | `.github/skills/<name>/` | Create, update, and remove factory-owned files |
 | `.github/agents/<name>.agent.md` | Create, update, and remove factory-owned files |
@@ -73,11 +74,18 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 ### 4. Preserving host content
 
-- **Rule:** `lock.json` records every projected file, instruction block, MCP entry, and the workspace file with a hash of what the factory last wrote. In native discovery locations and `.mcp.json`, only recorded content is factory-owned.
+- **Rule:** Projected skills, agents, and instruction files are per machine and are not committed. Each developer installs them, and `lock.json` is their only ownership record.
+- **Rule:** `lock.json` records every projected skill, agent, and instruction file, every MCP entry, and the workspace file with a hash of what the factory last wrote. In native discovery locations and `.mcp.json`, only recorded content is factory-owned; the instruction block is identified by its marker instead.
+- **Rule:** Git ignores the projected files through a factory block in `.git/info/exclude`, not `.gitignore`, so that different factory versions cause no changes in committed files. The block lists each factory-owned path, never a whole directory and never a host-owned path.
+- **Rule:** `.git/info/exclude` is shared by all worktrees of a repository; its path is resolved with `git rev-parse --git-path info/exclude`. The block lists the factory-owned paths of every worktree with an installation, and no path that is host-owned in any worktree. Install, update, and removal in one worktree keep the entries the others need.
+- **Rule:** A projected file that Git already tracks is reported. Without a local record it stays host-owned.
+- **Rule:** The host may commit the instruction block in `.github/copilot-instructions.md`, so the block does not depend on `lock.json`. Its begin marker, `<!-- softwareFactoryVscode:begin ... -->`, carries the factory version and a hash of the block text that ignores line endings. A matching hash means unmodified factory content on any machine.
+- **Rule:** An older factory never replaces a newer instruction block unless explicitly asked.
+- **Rule:** The instruction block holds only the required host rules and says that they apply only when the factory folder exists.
 - **Rule:** A workspace file merge sets managed values and keeps other folders and settings. A file that cannot be merged is kept; only an explicit operator force option may overwrite it.
 - **Rule:** Other `.gitignore` lines stay unchanged.
-- **Rule:** Content that exists without a record is host-owned and MUST NOT be changed, adopted, or deleted. A host skill directory, or an agent with the same name (`.md` or `.agent.md`), blocks that whole projection.
-- **Rule:** Recorded content that no longer matches its hash was edited by the user and MUST be kept as it is.
+- **Rule:** Apart from a marked instruction block, content that exists without a record is host-owned and MUST NOT be changed, adopted, or deleted. A host skill directory, or an agent with the same name (`.md` or `.agent.md`), blocks that whole projection.
+- **Rule:** Recorded content, or an instruction block, that no longer matches its hash was edited by the user and MUST be kept as it is.
 - **Rule:** For `.mcp.json`, other entries and top-level keys keep their values. A host server with a factory server name wins, and the factory server is not added.
 - **Rule:** Text outside the instruction block stays unchanged. Host instructions win over the block, and the block says so.
 - **Rule:** Invalid JSON, unbalanced or repeated block markers, and symlinked targets are left untouched.
@@ -85,10 +93,10 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 ### 5. Update and removal
 
-- **Rule:** Update refreshes the managed tree first, then the projections. Unmodified recorded content is replaced; missing recorded content is recreated.
+- **Rule:** Update refreshes the managed tree first, then the projections. Unmodified recorded content is replaced; missing recorded content is recreated. The `.git/info/exclude` block is kept in line with each worktree's `lock.json`.
 - **Rule:** Content the factory no longer ships is deleted if unmodified, otherwise kept and reported.
 - **Rule:** Runtime sync may update only the URLs in unmodified factory-owned MCP entries, add or remove entries for the selected MCP profile, and then refresh their records.
-- **Rule:** Removal first stops the runtime, and stops with a report if the managed tree has local changes. It then deletes unmodified recorded content (including the workspace file), the factory's `.gitignore` block, and directories and files that the factory created and that are now empty. It lists everything it keeps, and removes the managed trees last, because the installed tree holds the record.
+- **Rule:** Removal first stops the runtime, and stops with a report if the managed tree has local changes. It then deletes unmodified recorded content (including the workspace file), an unmodified instruction block, the factory's `.gitignore` block, and directories and files that the factory created and that are now empty. It deletes the factory's `.git/info/exclude` block only when no other worktree still has the factory installed. It lists everything it keeps, and removes the managed trees last, because the installed tree holds the record.
 - **Rule:** The `ADR-012` reset of the managed tree never applies to projections.
 
 ### 6. Runtime / discovery preservation
@@ -106,5 +114,7 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 - Conversion and installer work can proceed in #683, #684, #685, #686 and #687. Until then, the repository does not yet implement this decision.
 - The factory tree is also a workspace folder, so implementations must verify that agents are not listed twice.
-- Whether projected skills, agents, and rules are committed with the host project is left to #704. It must keep the ownership record available wherever projected files are.
+- A clone, a new Git worktree, or a cloud agent gets no factory skills or agents without an installation.
+- The bundled Copilot runtime discovers Git-ignored skills, agents, and instruction files (tested). #685 keeps this as a regression check.
+- Whether the factory tree itself is committed with the host project is left to #704. `lock.json` stays per machine either way.
 - The removal rules bind any future removal command; this ADR does not add one.

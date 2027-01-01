@@ -2989,6 +2989,7 @@ def test_copilot_discovery_contract_is_adr_backed() -> None:
         ".github/copilot-instructions.md",
         ".github/instructions/<name>.instructions.md",
         ".mcp.json",
+        ".git/info/exclude",
     ]:
         assert host_path in adr_020
     assert "`chatagent` blocks are not a supported" in adr_020
