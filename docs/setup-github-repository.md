@@ -27,14 +27,17 @@ If you prefer to configure the repository manually via the GitHub Settings UI, e
 - **Require a pull request before merging:** Agents are instructed to work on branches. This strictly enforces that rule at the server level.
 - **Require status checks to pass before merging:**
   - Require branches to be up to date before merging.
-  - Add the following required status checks (these match the names in our `ci.yml`):
-    - `Python Code Quality (Lint & Format)`
-    - `Architectural Boundary Tests`
-    - `PR Template Conformance`
+  - Add the following required status checks. These are exactly the checks that `ci.yml` runs on every pull request. Do not add other names, because a required check that never runs blocks every merge:
+    - `Resolve Validation Plan`
     - `Production Docs Contract`
+    - `workflow-contract`
+    - `install-runtime`
+    - `runtime-manager`
+    - `multi-tenant`
+    - `quota-policy`
+    - `Architectural Boundary Tests`
     - `Production Docker Build Parity`
     - `Production Runtime Proofs`
-    - `Internal Production Gate — Docker Parity & Recovery Proofs`
 - **Human approvals are an operator policy choice:** If you want a human in the loop, require `1` approval. If you want autonomous merge after CI passes, set the required approvals to `0`, but keep the status checks and PR review process intact in the workflow.
 - **Include Administrators:** Enforce these rules for repository administrators as well, because the Personal Access Token (PAT) used by the AI usually has admin/write privileges.
 

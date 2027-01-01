@@ -1,7 +1,9 @@
 import asyncio
 import importlib.util
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -1365,46 +1367,100 @@ def test_redirect_notes_remain_at_former_historical_doc_paths() -> None:
     assert "architecture/ADR-INDEX.md" in runtime_plan
 
 
-def test_setup_repo_doc_matches_current_ci_checks():
+def _pull_request_check_names(repo_root: Path) -> list[str]:
+    """Derive the check names GitHub reports on every pull request."""
+    workflow = yaml.safe_load(
+        (repo_root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    )
+    # PyYAML parses the bare `on` key as True. A trigger filter would stop the
+    # checks from running on every pull request.
+    assert workflow[True]["pull_request"] is None
+
+    level_step = next(
+        step
+        for step in workflow["jobs"]["classifier"]["steps"]
+        if step.get("id") == "set-level"
+    )
+    level = re.search(
+        r'== "pull_request" \]\]; then\s+echo "level=([\w-]+)"', level_step["run"]
+    )
+    assert level is not None
+    export = subprocess.run(
+        [
+            sys.executable,
+            "scripts/local_ci_parity.py",
+            "--level",
+            level.group(1),
+            "--base-rev",
+            "HEAD",
+            "--export-ci-matrix",
+        ],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    matrix_names = [entry["name"] for entry in json.loads(export.stdout)["include"]]
+
+    names: list[str] = []
+    for job in workflow["jobs"].values():
+        if "strategy" in job:
+            assert job["name"] == "${{ matrix.name }}"
+            names.extend(matrix_names)
+        else:
+            names.append(job["name"])
+    return names
+
+
+def test_setup_repo_doc_lists_exactly_the_pull_request_checks():
     repo_root = Path(__file__).parent.parent
     setup_doc = (repo_root / "docs" / "setup-github-repository.md").read_text(
         encoding="utf-8"
     )
-    assert "Python Code Quality (Lint & Format)" in setup_doc
-    assert "Architectural Boundary Tests" in setup_doc
-    assert "PR Template Conformance" in setup_doc
-    assert "Production Docs Contract" in setup_doc
-    assert "Production Docker Build Parity" in setup_doc
-    assert "Production Runtime Proofs" in setup_doc
-    assert "Internal Production Gate — Docker Parity & Recovery Proofs" in setup_doc
+    documented_checks = re.findall(r"^    - `(.+)`$", setup_doc, re.MULTILINE)
+
+    assert sorted(documented_checks) == sorted(_pull_request_check_names(repo_root))
 
 
-def test_setup_repo_script_uses_repo_tmp_and_matches_required_checks():
+def test_setup_repo_script_protects_main_with_exactly_the_pull_request_checks(
+    tmp_path, monkeypatch
+):
     repo_root = Path(__file__).parent.parent
-    setup_doc = (repo_root / "docs" / "setup-github-repository.md").read_text(
-        encoding="utf-8"
-    )
-    setup_script = (repo_root / "scripts" / "setup-github-repo.sh").read_text(
-        encoding="utf-8"
-    )
-
-    required_checks = [
-        "Python Code Quality (Lint & Format)",
-        "Architectural Boundary Tests",
-        "PR Template Conformance",
-        "Production Docs Contract",
-        "Production Docker Build Parity",
-        "Production Runtime Proofs",
-        "Internal Production Gate — Docker Parity & Recovery Proofs",
-    ]
-
+    script_path = repo_root / "scripts" / "setup-github-repo.sh"
+    setup_script = script_path.read_text(encoding="utf-8")
     assert 'PAYLOAD_PATH="$TMP_DIR/branch-protection-payload.json"' in setup_script
     assert 'mkdir -p "$TMP_DIR"' in setup_script
     assert "/tmp/branch-protection-payload.json" not in setup_script
 
-    for check in required_checks:
-        assert check in setup_doc
-        assert check in setup_script
+    captured_payload = tmp_path / "captured.json"
+    fake_gh = tmp_path / "bin" / "gh"
+    fake_gh.parent.mkdir()
+    fake_gh.write_text(
+        "#!/bin/bash\n"
+        'case "$1" in\n'
+        "  repo) echo example/repo ;;\n"
+        '  api) for last; do :; done; cp "$last" "$CAPTURED_PAYLOAD" ;;\n'
+        "esac\n",
+        encoding="utf-8",
+    )
+    fake_gh.chmod(0o755)
+    monkeypatch.setenv("PATH", str(fake_gh.parent), prepend=os.pathsep)
+    monkeypatch.setenv("CAPTURED_PAYLOAD", str(captured_payload))
+    # Never let this test reach the real CLI and change repository settings.
+    assert shutil.which("gh") == str(fake_gh)
+
+    subprocess.run(
+        ["bash", str(script_path)], cwd=tmp_path, check=True, capture_output=True
+    )
+
+    payload = json.loads(captured_payload.read_text(encoding="utf-8"))
+    assert sorted(payload["required_status_checks"]["contexts"]) == sorted(
+        _pull_request_check_names(repo_root)
+    )
+    assert payload["enforce_admins"] is True
+    assert payload["required_pull_request_reviews"] is not None
+    assert payload["allow_force_pushes"] is False
+    assert payload["allow_deletions"] is False
 
 
 def test_integration_regression_script_uses_repo_local_tmp_guardrail():

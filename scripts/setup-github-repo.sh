@@ -41,13 +41,16 @@ cat << 'JSON' > "$PAYLOAD_PATH"
   "required_status_checks": {
     "strict": true,
     "contexts": [
-      "Python Code Quality (Lint & Format)",
-      "Architectural Boundary Tests",
-      "PR Template Conformance",
+      "Resolve Validation Plan",
       "Production Docs Contract",
+      "workflow-contract",
+      "install-runtime",
+      "runtime-manager",
+      "multi-tenant",
+      "quota-policy",
+      "Architectural Boundary Tests",
       "Production Docker Build Parity",
-      "Production Runtime Proofs",
-      "Internal Production Gate — Docker Parity & Recovery Proofs"
+      "Production Runtime Proofs"
     ]
   },
   "enforce_admins": true,
@@ -72,4 +75,4 @@ gh api \
 rm -f "$PAYLOAD_PATH"
 
 echo "✅ Success! Branch protection rules and repo settings are now active."
-echo "AI Agents will now be blocked if they attempt to bypass the CI or PR templates."
+echo "AI Agents will now be blocked if they push directly to main or merge without passing CI."
