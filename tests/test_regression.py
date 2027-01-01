@@ -2948,7 +2948,7 @@ def test_adr_catalog_summarizes_current_architecture_authority() -> None:
     assert "complements [`INDEX.md`](INDEX.md)" in adr_index
     assert "accepted ADRs are the normative architecture source" in adr_index
     assert "## Status summary" in adr_index
-    assert "| Accepted ADRs | 18 |" in adr_index
+    assert "| Accepted ADRs | 19 |" in adr_index
     assert "| Superseded historical ADR notes | 1 |" in adr_index
     assert "| Proposed ADRs | 0 |" in adr_index
     assert "## Accepted ADR catalog" in adr_index
@@ -2967,6 +2967,34 @@ def test_adr_catalog_summarizes_current_architecture_authority() -> None:
     assert "## Historical note on duplicate ADR-007 numbering" in adr_index
     assert "ADR-007-Multi-Workspace-and-Shared-Services.md" in adr_index
     assert "must not be used as a current architecture authority" in adr_index
+
+
+def test_copilot_discovery_contract_is_adr_backed() -> None:
+    arch = Path(__file__).parent.parent / "docs" / "architecture"
+    adr_name = "ADR-020-Copilot-Discovery-of-Installed-Harness.md"
+    adr_020 = (arch / adr_name).read_text(encoding="utf-8")
+    adr_012 = (
+        arch / "ADR-012-Copilot-First-Namespaced-Harness-Integration.md"
+    ).read_text(encoding="utf-8")
+    adr_013 = (
+        arch / "ADR-013-Architecture-Authority-and-Plan-Separation.md"
+    ).read_text(encoding="utf-8")
+
+    assert "## Status\n\nAccepted" in adr_020
+    for index in ["ADR-INDEX.md", "INDEX.md"]:
+        assert adr_name in (arch / index).read_text(encoding="utf-8")
+    for host_path in [
+        ".github/skills/<name>/SKILL.md",
+        ".github/agents/<name>.agent.md",
+        ".github/copilot-instructions.md",
+        ".github/instructions/<name>.instructions.md",
+        ".mcp.json",
+    ]:
+        assert host_path in adr_020
+    assert "`chatagent` blocks are not a supported" in adr_020
+    assert "ADR-020" in adr_012
+    assert "Retired by `ADR-020`" in adr_013
+    assert "Preserve existing `chatagent` fences unless" not in adr_013
 
 
 def test_stabilization_plan_and_superseded_tenancy_draft_are_explicit():

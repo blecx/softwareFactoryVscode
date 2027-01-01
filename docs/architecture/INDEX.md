@@ -40,6 +40,9 @@ For a compact list of the accepted ADRs and their current statuses, use
   `ADR-012-Copilot-First-Namespaced-Harness-Integration.md`, and
   `ADR-014-MCP-Workspace-Runtime-Lifecycle-Prompt-Coordination-and-Resource-Governance.md`
   for the current multi-workspace runtime contract.
+- Read accepted `ADR-020-Copilot-Discovery-of-Installed-Harness.md` for where
+  Copilot finds skills, agents, rules, and MCP servers, and which host files the
+  factory may change.
 - Read `MULTI-WORKSPACE-MCP-ARCHITECTURE.md` for a maintained, non-normative
   synthesis of how the accepted ADRs fit together.
 - Read the implementation plans for sequencing history, rollout notes, and
