@@ -1,5 +1,5 @@
 def test_filter_stale_cwd_noise():
-    from scripts.capture_recovery_snapshot import filter_stale_cwd_noise
+    from scripts.capture_recovery_snapshot import filter_stale_cwd_shell_noise
 
     raw = (
         "shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory\n"
@@ -7,8 +7,8 @@ def test_filter_stale_cwd_noise():
         '  "valid": "json"\n'
         "}"
     )
-    filtered, detected = filter_stale_cwd_noise(raw)
-    assert detected
+    filtered = filter_stale_cwd_shell_noise(raw)
+    assert filtered.startswith("[filtered stale deleted-cwd shell noise")
     assert "shell-init" not in filtered
     assert "valid" in filtered
 

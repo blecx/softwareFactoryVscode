@@ -32,6 +32,26 @@
           "type": "array",
           "description": "List of tools or capabilities allowed for this profile.",
           "items": { "type": "string" }
+        },
+        "prompt_budget": {
+          "type": "integer",
+          "description": "Maximum number of prompt tokens."
+        },
+        "completion_budget": {
+          "type": "integer",
+          "description": "Maximum number of completion tokens."
+        },
+        "context_budget": {
+          "type": "integer",
+          "description": "Maximum number of context tokens."
+        },
+        "warning_threshold": {
+          "type": "number",
+          "description": "Fraction of a token budget above which a warning is reported."
+        },
+        "blocking_threshold": {
+          "type": "number",
+          "description": "Fraction of a token budget above which execution is blocked."
         }
       },
       "required": ["file_cap", "diff_budget", "domain_cap", "context_class", "fallback_actions", "tool_subset"],
