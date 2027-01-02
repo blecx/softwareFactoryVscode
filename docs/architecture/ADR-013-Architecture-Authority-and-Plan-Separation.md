@@ -60,7 +60,7 @@ We adopt an explicit document-authority hierarchy.
   1. accepted ADRs;
   2. `.github/copilot-instructions.md` as the repo-wide behavioral projection of those ADRs;
   3. canonical workflow skills under `.copilot/skills/*` for operational mechanics;
-  4. prompt and agent wrappers under `.github/prompts/*` and `.github/agents/*` as activation/discovery surfaces only; and
+  4. prompt and agent wrappers under `.github/prompts/*` and `.github/agents/*` as activation/discovery surfaces only (host projections defined by `ADR-020` rank no higher than their source); and
   5. maintainer/reference docs under `docs/maintainer/` as non-normative indexes, maps, and runbooks.
 - **Rule:** Lower-ranked surfaces may summarize, delegate, or enforce, but they MUST NOT redefine architecture terms, precedence, or canonical-form ownership.
 
@@ -69,9 +69,9 @@ We adopt an explicit document-authority hierarchy.
 | Canonical form | Shape | Allowed surface families | Notes |
 | --- | --- | --- | --- |
 | Form A — authority markdown | plain Markdown with standard headings and links; no prompt metadata block or runtime wrapper | accepted ADRs, maintainer/reference docs, operator runbooks | An accepted ADR is normative; non-ADR docs in this form remain explanatory only. |
-| Form B — structured module | YAML frontmatter followed by Markdown sections | `.github/prompts/*`, canonical `.copilot/skills/*`, and frontmatter-based agent wrappers such as `.github/agents/close-issue.md` | Use for operational modules or thin wrappers that do not need embedded `chatagent` metadata. |
-| Form C — `chatagent` discovery wrapper | thin Markdown wrapper that contains a fenced `chatagent` metadata block plus brief routing sections | `.github/agents/*` wrappers that participate in VS Code custom-agent discovery/runtime behavior | Preserve existing `chatagent` fences unless an accepted ADR explicitly changes that discovery contract. |
-| Form D — thin discoverability card | minimal frontmatter plus a short delegation body | alias/namespace wrappers such as `.github/agents/blecs/*`, `.github/agents/speckit/*`, or other non-canonical discovery stubs | These cards may point at the canonical wrapper or skill, but they MUST NOT become the canonical owner of workflow rules. |
+| Form B — structured module | YAML frontmatter followed by Markdown sections | canonical `.copilot/skills/*`, `.github/agents/*.agent.md`, and the `ADR-020` host projections of both; `.github/prompts/*` only until converted to skills | The only form for factory agents and workflows. |
+| Form C — `chatagent` discovery wrapper | thin Markdown wrapper that contains a fenced `chatagent` metadata block plus brief routing sections | none; not a supported factory-agent format | Retired by `ADR-020`. Existing files stay unchanged until their tracked conversion to `.agent.md`. |
+| Form D — thin discoverability card | minimal frontmatter plus a short delegation body | alias wrappers as `.github/agents/*.agent.md` | These cards may point at the canonical wrapper or skill, but they MUST NOT become the canonical owner of workflow rules. |
 
 - **Rule:** Historical hybrids such as embedded `<skill>` wrappers, duplicated headings, or mixed metadata patterns are drift to normalize, not new approved forms.
 

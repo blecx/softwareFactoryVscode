@@ -47,12 +47,13 @@ We adopt a **Copilot-first namespaced harness integration model**.
 
 - **Rule:** GitHub-specific workflow artifacts may be installed under a namespaced subtree in `.github/`, such as `.github/softwareFactoryVscode/`, when GitHub-facing discovery or workflow integration requires it.
 - **Rule:** `.github` should be treated as an integration surface, not the primary semantic home of the harness.
+- **Rule:** Copilot discovery does not use the namespaced subtree. The native, non-namespaced paths listed in `ADR-020` are the only exception, and they hold generated projections.
 
 ### 4. Namespace Before Projection
 
 - **Rule:** Factory-managed artifacts should remain namespaced before they are projected, mirrored, linked, or surfaced into any host-visible integration point.
 - **Rule:** Host-root `.copilot`, `.github`, `.vscode`, and `.gitignore` locations must not become the canonical authoring source for factory internals.
-- **Rule:** If thin bridge files or generated entrypoints are needed for tool discovery, they must remain minimal, explicit, and documented.
+- **Rule:** If thin bridge files or generated entrypoints are needed for tool discovery, they must remain minimal, explicit, and documented. Copilot discovery projections may carry full content, limited to the host files listed in `ADR-020`.
 
 ### 5. Installed Workspace Runtime Contract Is Canonical
 
@@ -63,7 +64,8 @@ We adopt a **Copilot-first namespaced harness integration model**.
 
 ### 6. Host-Owned Tooling Remains Host-Owned
 
-- **Rule:** Even when the factory integrates with `.copilot`, `.github`, `.vscode`, or `.gitignore`, those host namespaces remain host-owned.
+- **Rule:** Even when the factory integrates with `.copilot`, `.github`, `.vscode`, `.gitignore`, or `.mcp.json`, those host surfaces remain host-owned.
+- **Rule:** `ADR-020` defines which host files the factory may create or change, how existing content is preserved, and how projections are updated or removed. The conflict reset below applies only to the managed tree.
 - **Rule:** Update workflows must prioritize upstream integrity for managed assets but never destroy host state permanently. For `.copilot/softwareFactoryVscode/` updates, conflicts are handled by aggressively resetting to `origin/<ref>`, but only _after_ taking an automated `git switch -c local-backup-*` branch backup of any dirty modifications.
 - **Rule:** Active `.tmp` resources and running Docker workloads must be gracefully spun down (`factory_stack.py stop`) before updates proceed, preventing filesystem exhaustion or volume corruption.
 - **Rule:** Overwrites to `software-factory.code-workspace` are applied atomically in-place, and `.factory.env` merges upstream schema additions while retaining user-injected secrets.
