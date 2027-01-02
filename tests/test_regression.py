@@ -165,14 +165,40 @@ def test_plan_workflow_requires_adr_013() -> None:
     assert "ADR-013" in plan_skill, "Plan skill must mention ADR-013"
 
 
-def test_execute_approved_plan_skill_and_alias_routing_exist():
+def test_deprecated_workflows_are_native_copilot_skills():
     repo_root = Path(__file__).parent.parent
     agent = (repo_root / ".github" / "agents" / "execute-approved-plan.md").read_text(
         encoding="utf-8"
     )
-    prompt = (
+    validation_prompt = (
+        repo_root
+        / ".github"
+        / "prompts"
+        / "apply-canonical-validation-policy.prompt.md"
+    )
+    approved_plan_prompt = (
         repo_root / ".github" / "prompts" / "execute-approved-plan.prompt.md"
-    ).read_text(encoding="utf-8")
+    )
+    validation_skill = (
+        repo_root
+        / ".copilot"
+        / "skills"
+        / "apply-canonical-validation-policy"
+        / "SKILL.md"
+    )
+    approved_plan_skill = (
+        repo_root / ".copilot" / "skills" / "execute-approved-plan" / "SKILL.md"
+    )
+    assert not validation_prompt.exists()
+    assert not approved_plan_prompt.exists()
+    assert validation_skill.exists()
+    assert approved_plan_skill.exists()
+    validation_skill_text = validation_skill.read_text(encoding="utf-8")
+    approved_plan_skill_text = approved_plan_skill.read_text(encoding="utf-8")
+    assert "name: apply-canonical-validation-policy" in validation_skill_text
+    assert "name: execute-approved-plan" in approved_plan_skill_text
+    assert "configs/validation_policy.yml" in validation_skill_text
+    assert "scripts/local_ci_parity.py" in validation_skill_text
     skill = (
         repo_root
         / ".copilot"
@@ -192,7 +218,7 @@ def test_execute_approved_plan_skill_and_alias_routing_exist():
         )
     )
     lowered_agent = agent.lower()
-    lowered_prompt = prompt.lower()
+    lowered_prompt = approved_plan_skill_text.lower()
     lowered_skill = skill.lower()
     lowered_instructions = instructions.lower()
     for phrase in [
@@ -205,9 +231,12 @@ def test_execute_approved_plan_skill_and_alias_routing_exist():
         assert phrase in lowered_agent
         assert phrase in lowered_prompt
         assert phrase in lowered_skill
-    assert 'agent: "execute-approved-plan"' in prompt
+    assert (
+        ".copilot/skills/approved-plan-execution-workflow/SKILL.md"
+        in approved_plan_skill_text
+    )
     assert "specialized approved-plan workflow" in lowered_prompt
-    assert "does **not** define a second implementation" in prompt
+    assert "does **not** define a second implementation" in approved_plan_skill_text
     assert "generic planning chatter" in lowered_agent
     assert ".tmp/github-issue-queue-state.md" in skill
     assert "registered isolated worktree" in lowered_agent
