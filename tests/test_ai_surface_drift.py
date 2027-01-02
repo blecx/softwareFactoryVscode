@@ -77,30 +77,64 @@ if __name__ == "__main__":
     sys.exit(pytest.main(["-v", __file__]))
 
 
-def test_github_access_skill_and_prompt_compliance() -> None:
+def test_converted_issue_and_github_access_skills_compliance() -> None:
     repo_root = Path(__file__).parent.parent
-    skill_path = (
+    queue_skill_path = (
+        repo_root
+        / ".copilot"
+        / "skills"
+        / "execute-github-issues-in-order"
+        / "SKILL.md"
+    )
+    github_access_skill_path = (
+        repo_root / ".copilot" / "skills" / "github-access-setup" / "SKILL.md"
+    )
+    canonical_github_access_skill_path = (
         repo_root / ".copilot" / "skills" / "github-access-workflow" / "SKILL.md"
     )
-    prompt_path = repo_root / ".github" / "prompts" / "github-access-setup.prompt.md"
+    queue_prompt_path = (
+        repo_root
+        / ".github"
+        / "prompts"
+        / "execute-github-issues-in-order.prompt.md"
+    )
+    github_access_prompt_path = (
+        repo_root / ".github" / "prompts" / "github-access-setup.prompt.md"
+    )
 
-    assert skill_path.exists(), "github-access-workflow/SKILL.md is missing"
-    assert prompt_path.exists(), "github-access-setup.prompt.md is missing"
+    assert queue_skill_path.exists(), "execute-github-issues-in-order skill is missing"
+    assert github_access_skill_path.exists(), "github-access-setup skill is missing"
+    assert canonical_github_access_skill_path.exists(), (
+        "github-access-workflow/SKILL.md is missing"
+    )
+    assert not queue_prompt_path.exists(), (
+        "execute-github-issues-in-order.prompt.md must be removed"
+    )
+    assert not github_access_prompt_path.exists(), (
+        "github-access-setup.prompt.md must be removed"
+    )
 
-    skill_content = skill_path.read_text(encoding="utf-8")
-    assert (
-        "name: github-access-workflow" in skill_content
-    ), "Missing correct frontmatter in SKILL.md"
-    assert "## Objective" in skill_content, "Missing ## Objective in SKILL.md"
-    assert (
-        "docs/ops/GITHUB-ACCESS.md" in skill_content or "ADR-019" in skill_content
-    ), "Missing required source links in SKILL.md"
+    queue_skill_content = queue_skill_path.read_text(encoding="utf-8")
+    assert "name: execute-github-issues-in-order" in queue_skill_content
+    assert "## Objective" in queue_skill_content
+    assert "docs/WORK-ISSUE-WORKFLOW.md" in queue_skill_content
 
-    prompt_content = prompt_path.read_text(encoding="utf-8")
+    canonical_github_access_skill_content = canonical_github_access_skill_path.read_text(
+        encoding="utf-8"
+    )
+    assert "name: github-access-workflow" in canonical_github_access_skill_content
+    assert "## Objective" in canonical_github_access_skill_content
     assert (
-        "name: github-access-setup" in prompt_content
-    ), "Missing correct frontmatter in prompt"
-    assert "## Objective" in prompt_content, "Missing ## Objective in prompt"
+        "docs/ops/GITHUB-ACCESS.md" in canonical_github_access_skill_content
+        or "ADR-019" in canonical_github_access_skill_content
+    )
+
+    github_access_skill_content = github_access_skill_path.read_text(
+        encoding="utf-8"
+    )
+    assert "name: github-access-setup" in github_access_skill_content
+    assert "## Objective" in github_access_skill_content
     assert (
-        ".copilot/skills/github-access-workflow/SKILL.md" in prompt_content
-    ), "Missing delegation to skill in prompt"
+        ".copilot/skills/github-access-workflow/SKILL.md"
+        in github_access_skill_content
+    )
