@@ -119,6 +119,16 @@ def test_converted_issue_and_github_access_skills_compliance() -> None:
     assert "## Objective" in queue_skill_content
     assert "docs/WORK-ISSUE-WORKFLOW.md" in queue_skill_content
 
+    canonical_github_access_skill_content = canonical_github_access_skill_path.read_text(
+        encoding="utf-8"
+    )
+    assert "name: github-access-workflow" in canonical_github_access_skill_content
+    assert "## Objective" in canonical_github_access_skill_content
+    assert (
+        "docs/ops/GITHUB-ACCESS.md" in canonical_github_access_skill_content
+        or "ADR-019" in canonical_github_access_skill_content
+    )
+
     github_access_skill_content = github_access_skill_path.read_text(
         encoding="utf-8"
     )
