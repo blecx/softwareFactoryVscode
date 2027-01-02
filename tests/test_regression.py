@@ -3001,6 +3001,10 @@ def test_copilot_discovery_contract_is_adr_backed() -> None:
     assert "host-owned for shared-exclude purposes" in adr_020
     assert "never put in the shared block" in adr_020
     assert "#685 keeps this as a regression check" in adr_020
+    assert "inside the host project" in adr_020
+    assert "Shared lifecycle metadata outside the host project" in adr_020
+    assert "workspace file created by the factory" in adr_020
+    assert "merged workspace is never deleted" in adr_020
 
 
 def test_stabilization_plan_and_superseded_tenancy_draft_are_explicit():
