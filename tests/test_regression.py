@@ -2996,6 +2996,11 @@ def test_copilot_discovery_contract_is_adr_backed() -> None:
     assert "ADR-020" in adr_012
     assert "Retired by `ADR-020`" in adr_013
     assert "Preserve existing `chatagent` fences unless" not in adr_013
+    assert "shared by all worktrees" in adr_020
+    assert "git rev-parse --git-path info/exclude" in adr_020
+    assert "host-owned for shared-exclude purposes" in adr_020
+    assert "never put in the shared block" in adr_020
+    assert "#685 keeps this as a regression check" in adr_020
 
 
 def test_stabilization_plan_and_superseded_tenancy_draft_are_explicit():

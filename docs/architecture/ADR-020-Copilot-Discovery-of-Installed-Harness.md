@@ -76,10 +76,12 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 - **Rule:** Projected skills, agents, and instruction files are per machine and are not committed. Each developer installs them, and `lock.json` is their only ownership record.
 - **Rule:** `lock.json` records every projected skill, agent, and instruction file, every MCP entry, and the workspace file with a hash of what the factory last wrote. In native discovery locations and `.mcp.json`, only recorded content is factory-owned; the instruction block is identified by its marker instead.
-- **Rule:** Git ignores the projected files through a factory block in `.git/info/exclude`, not `.gitignore`, so that different factory versions cause no changes in committed files. The block lists each factory-owned path, never a whole directory and never a host-owned path.
-- **Rule:** `.git/info/exclude` is shared by all worktrees of a repository; its path is resolved with `git rev-parse --git-path info/exclude`. The block lists the factory-owned paths of every worktree with an installation, and no path that is host-owned in any worktree. Install, update, and removal in one worktree keep the entries the others need.
+- **Rule:** Git ignores the projected files through a factory block in `.git/info/exclude`, not `.gitignore`, so that different factory versions cause no changes in committed files. The block lists each factory-owned file path explicitly, anchors it at the repository root with a leading `/`, and never uses a directory pattern.
+- **Rule:** `.git/info/exclude` is shared by all worktrees of a repository; its path is resolved with `git rev-parse --git-path info/exclude`. Before changing the block, install, update, and removal enumerate every registered worktree and reconcile the exact path entries that each worktree's `lock.json` marks as factory-owned. A stale worktree is not consulted.
+- **Rule:** An ignore entry is eligible only when every existing worktree either has no file at that path or has that path in its own `lock.json` with the matching hash. If a tracked, unrecorded, or changed file exists at that path in any worktree, the path is host-owned for shared-exclude purposes.
+- **Rule:** When one relative path is host-owned in any worktree, it is never put in the shared block and any existing entry for it is removed. No host file is changed. The factory reports the conflict, leaves any factory-owned copies in other worktrees visible to Git, and does not install that projection in the current worktree.
 - **Rule:** A projected file that Git already tracks is reported. Without a local record it stays host-owned.
-- **Rule:** The host may commit the instruction block in `.github/copilot-instructions.md`, so the block does not depend on `lock.json`. Its begin marker, `<!-- softwareFactoryVscode:begin ... -->`, carries the factory version and a hash of the block text that ignores line endings. A matching hash means unmodified factory content on any machine.
+- **Rule:** The host may commit the instruction block in `.github/copilot-instructions.md`, so the block does not depend on `lock.json`. Its begin marker, `<!-- softwareFactoryVscode:begin ... -->`, carries the factory version and a hash of the text between the begin and end markers, excluding both markers and normalizing line endings. A matching hash means unmodified factory content on any machine.
 - **Rule:** An older factory never replaces a newer instruction block unless explicitly asked.
 - **Rule:** The instruction block holds only the required host rules and says that they apply only when the factory folder exists.
 - **Rule:** A workspace file merge sets managed values and keeps other folders and settings. A file that cannot be merged is kept; only an explicit operator force option may overwrite it.
@@ -93,10 +95,10 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 
 ### 5. Update and removal
 
-- **Rule:** Update refreshes the managed tree first, then the projections. Unmodified recorded content is replaced; missing recorded content is recreated. The `.git/info/exclude` block is kept in line with each worktree's `lock.json`.
+- **Rule:** Update refreshes the managed tree first, then the projections. Unmodified recorded content is replaced; missing recorded content is recreated. The `.git/info/exclude` block is kept in line with each worktree's `lock.json`, subject to the shared host-ownership check.
 - **Rule:** Content the factory no longer ships is deleted if unmodified, otherwise kept and reported.
 - **Rule:** Runtime sync may update only the URLs in unmodified factory-owned MCP entries, add or remove entries for the selected MCP profile, and then refresh their records.
-- **Rule:** Removal first stops the runtime, and stops with a report if the managed tree has local changes. It then deletes unmodified recorded content (including the workspace file), an unmodified instruction block, the factory's `.gitignore` block, and directories and files that the factory created and that are now empty. It deletes the factory's `.git/info/exclude` block only when no other worktree still has the factory installed. It lists everything it keeps, and removes the managed trees last, because the installed tree holds the record.
+- **Rule:** Removal first stops the runtime, and stops with a report if the managed tree has local changes. It then deletes unmodified recorded content (including the workspace file), an unmodified instruction block, the factory's `.gitignore` block, and directories and files that the factory created and that are now empty. It removes only its eligible entries from `.git/info/exclude`; it deletes the factory's shared block only when no other registered worktree still has the factory installed. It lists everything it keeps, and removes the managed trees last, because the installed tree holds the record.
 - **Rule:** The `ADR-012` reset of the managed tree never applies to projections.
 
 ### 6. Runtime / discovery preservation
@@ -116,5 +118,6 @@ Parent directories may be created as needed. `.vscode/` and `.copilot/project-la
 - The factory tree is also a workspace folder, so implementations must verify that agents are not listed twice.
 - A clone, a new Git worktree, or a cloud agent gets no factory skills or agents without an installation.
 - The bundled Copilot runtime discovers Git-ignored skills, agents, and instruction files (tested). #685 keeps this as a regression check.
+- A shared exclude entry cannot be conditional on the worktree. Host ownership therefore takes precedence across the whole repository: an unsafe path is not ignored anywhere, and any other worktree's copy is visible in `git status` until the collision is removed or that copy is removed.
 - Whether the factory tree itself is committed with the host project is left to #704. `lock.json` stays per machine either way.
 - The removal rules bind any future removal command; this ADR does not add one.
