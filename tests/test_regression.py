@@ -541,8 +541,12 @@ def test_interruption_recovery_assets_and_docs_exist():
     workflow_doc = (repo_root / "docs" / "WORK-ISSUE-WORKFLOW.md").read_text(
         encoding="utf-8"
     )
-    queue_prompt = (
-        repo_root / ".github" / "prompts" / "execute-github-issues-in-order.prompt.md"
+    queue_skill = (
+        repo_root
+        / ".copilot"
+        / "skills"
+        / "execute-github-issues-in-order"
+        / "SKILL.md"
     ).read_text(encoding="utf-8")
     recovery_prompt = (
         repo_root / ".github" / "prompts" / "resume-after-interruption.prompt.md"
@@ -555,11 +559,11 @@ def test_interruption_recovery_assets_and_docs_exist():
         / "SKILL.md"
     ).read_text(encoding="utf-8")
     assert (repo_root / "scripts" / "capture_recovery_snapshot.py").exists()
-    for text in [workflow_doc, queue_prompt, recovery_prompt, recovery_skill]:
+    for text in [workflow_doc, queue_skill, recovery_prompt, recovery_skill]:
         assert ".tmp/github-issue-queue-state.md" in text
         assert "capture_recovery_snapshot.py" in text
     assert ".tmp/interruption-recovery-snapshot.md" in workflow_doc
-    assert ".tmp/interruption-recovery-snapshot.md" in queue_prompt
+    assert ".tmp/interruption-recovery-snapshot.md" in queue_skill
     assert ".tmp/interruption-recovery-snapshot.md" in recovery_prompt
     assert ".tmp/interruption-recovery-snapshot.md" in recovery_skill
     assert "factory_stack.py status" in workflow_doc
@@ -1160,8 +1164,12 @@ def test_queue_checkpoint_and_manual_prompt_require_per_issue_worktree_isolation
         / "approved-plan-execution-workflow"
         / "SKILL.md"
     ).read_text(encoding="utf-8")
-    queue_prompt = (
-        repo_root / ".github" / "prompts" / "execute-github-issues-in-order.prompt.md"
+    queue_skill = (
+        repo_root
+        / ".copilot"
+        / "skills"
+        / "execute-github-issues-in-order"
+        / "SKILL.md"
     ).read_text(encoding="utf-8")
     assert (
         "one issue = one dedicated branch = one registered isolated worktree"
@@ -1177,8 +1185,9 @@ def test_queue_checkpoint_and_manual_prompt_require_per_issue_worktree_isolation
     assert "dedicated branch and registered isolated worktree" in approved_plan_skill
     assert "active issue number, branch, and worktree path" in approved_plan_skill
     assert "Record `active_worktree`" in approved_plan_skill
-    assert "dedicated branch and use a dedicated registered worktree" in queue_prompt
-    assert "active_worktree: <absolute path>" in queue_prompt
+    assert "dedicated branch" in queue_skill
+    assert "registered isolated worktree" in queue_skill
+    assert "active_worktree: <absolute path>" in queue_skill
 
 
 def test_mcp_first_tool_routing_guidance_is_documented() -> None:

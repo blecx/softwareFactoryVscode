@@ -372,13 +372,16 @@
     ]
   },
   {
-    "file": ".github/prompts/execute-github-issues-in-order.prompt.md",
+    "file": ".copilot/skills/execute-github-issues-in-order/SKILL.md",
     "form": "Form B",
-    "name": "Execute GitHub Issues In Order",
-    "description": "Run GitHub issues in canonical repo order with interruption-safe checkpoints, one-issue-per-PR discipline, GitHub-truth verification, and repo-owned .tmp state.",
-    "domain": "prompts",
+    "name": "execute-github-issues-in-order",
+    "description": "Run GitHub issues in canonical repository order with interruption-safe checkpoints and one-issue-per-PR stop gates.",
+    "domain": "execute-github-issues-in-order",
     "authority_owner": "Unknown",
     "authority_references": [
+      ".copilot/skills/pr-merge-workflow/SKILL.md",
+      ".copilot/skills/resolve-issue-workflow/SKILL.md",
+      ".github/copilot-instructions.md",
       ".github/prompts/resume-after-interruption.prompt.md"
     ]
   },
@@ -419,11 +422,11 @@
     "authority_references": []
   },
   {
-    "file": ".github/prompts/github-access-setup.prompt.md",
+    "file": ".copilot/skills/github-access-setup/SKILL.md",
     "form": "Form B",
     "name": "github-access-setup",
-    "description": "Prompt to verify and guide GitHub SSH/GPG/API access setup.",
-    "domain": "prompts",
+    "description": "Verify or guide GitHub credential setup by routing to the canonical GitHub-access workflow.",
+    "domain": "github-access-setup",
     "authority_owner": "Unknown",
     "authority_references": [
       ".copilot/skills/github-access-workflow/SKILL.md"
